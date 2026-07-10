@@ -1,1 +1,14 @@
 streamlit
+anthropic
+yfinance
+feedparser
+edge-tts
+moviepy==1.0.3
+pillow
+matplotlib
+numpy
+google-api-python-client
+google-auth
+google-auth-oauthlib
+google-auth-httplib2
+python-dotenv

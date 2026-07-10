@@ -1,0 +1,52 @@
+name: OpenClaw daily market movers video
+
+on:
+  schedule:
+    # 21:30 UTC = shortly after the US market close, every weekday
+    - cron: "30 21 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Attempt YouTube upload (still requires OPENCLAW_AUTO_UPLOAD secret set to 'true')"
+        type: boolean
+        default: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run OpenClaw pipeline
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENCLAW_AUTO_UPLOAD: ${{ secrets.OPENCLAW_AUTO_UPLOAD }}
+          OPENCLAW_YT_CLIENT_SECRETS: client_secret.json
+          OPENCLAW_YT_TOKEN_FILE: .youtube_token.json
+          YT_CLIENT_SECRET_JSON: ${{ secrets.YT_CLIENT_SECRET_JSON }}
+          YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_JSON }}
+        run: |
+          if [ -n "$YT_CLIENT_SECRET_JSON" ]; then echo "$YT_CLIENT_SECRET_JSON" > client_secret.json; fi
+          if [ -n "$YT_TOKEN_JSON" ]; then echo "$YT_TOKEN_JSON" > .youtube_token.json; fi
+
+          UPLOAD_FLAG=""
+          if [ "${{ github.event.inputs.upload }}" = "true" ]; then UPLOAD_FLAG="--upload"; fi
+          python -m openclaw.cli $UPLOAD_FLAG
+
+      - name: Upload generated video as build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: openclaw-video-${{ github.run_id }}
+          path: output/**
+          retention-days: 14
